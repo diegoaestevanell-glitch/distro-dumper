@@ -6,77 +6,78 @@ various sources.
 
 ## Usage
 
-See the example `docker-compose.yaml` for example usage. The following environment variables are
-used to control the image and script. Defaults are for the Docker image only.
+Choose which modules to run with `DUMPER_MODULES`, then set the required variables for each
+one. This example checks for the latest Arch release and current Debian CD images for
+amd64 and arm64.
 
-- `DUMPER_INTERVAL` - Default: `3600` - Number of seconds between each check.
-- `DUMPER_DIRECTORY` - Default: `/dump` - Directory to put downloaded torrent files in. Could be a
-  directory your Torrent client monitors for new files to auto-add.
-- `DUMPER_CACHE` - Default: `/cache` - Directory to stash cache data in, usually just the torrent
-  files before they're copied to the dump directory.
-- `DUMPER_DEBUG` - If set to `"true"`, will enable additional output.
-- `DUMPER_MODULES` - Comma-separated list of dumper modules to load.
-- `<MODULE>_<SETTING>` - Proposed settings format for specific dumper modules.
+```dotenv
+DUMPER_MODULES=arch,debian
+DEBIAN_ARCHS=amd64,arm64
+DEBIAN_MEDIA=cd
+```
+
+Separate multiple values with commas. Use lowercase `true` or `false` for switches.
+A ✓ marks a required variable. In the module tables, it applies only when you select that module.
+
+| Variable | Required | Default | Description |
+| --- | :---: | --- | --- |
+| `DUMPER_MODULES` | ✓ | — | Choose one or more of `arch`, `debian`, `manjaro`, `raspberry_pi_os` and `cachyos`. The `example` module returns no torrents. |
+| `DUMPER_INTERVAL` | | `3600` | Seconds to wait between runs. Use a positive integer. |
+| `DUMPER_DIRECTORY` | | `/dump` | Where to copy new torrent files. You can point your torrent client at this directory. |
+| `DUMPER_CACHE` | | `/cache` | Where to keep downloaded torrent files. Distro Dumper skips filenames already in the cache. |
+| `DUMPER_DEBUG` | | `false` | Set to `true` to enable debug logging. |
+
+The Docker image creates both directories. If you run the script directly or change the paths,
+make sure both directories exist and the user running Distro Dumper can write to them.
 
 
 ## Modules
 
-Module specific settings and considerations.
-Modules are mapped from name to code in the `__AVAILABLE_MODULES` dictionary in
-`distrodumper/config_helper.py`, so any new module should be added there.
+The module names below match the keys in `__AVAILABLE_MODULES` in
+[`distrodumper/config_helper.py`](distrodumper/config_helper.py). Add new modules there.
 
 
 ### Arch
 
-The default behavior is to only dump the latest release. This can be changed with the following
-variables.
-
-- `ARCH_GET_ALL` - If set to `"true"`, will dump all the available Arch releases on the
-  [release page](https://archlinux.org/releng/releases/).
-- `ARCH_GET_AVAILABLE` - If set to `"true"`, will dump all the available Arch releases on the
-  [release page](https://archlinux.org/releng/releases/) that has the available (webseed) flag set.
-  This option is not implemented yet.
+| Variable | Required | Default | Description |
+| --- | :---: | --- | --- |
+| `ARCH_GET_ALL` | | `false` | By default, only the latest release is selected. Set to `true` to get all releases on the [Arch release page](https://archlinux.org/releng/releases/). |
+| `ARCH_GET_AVAILABLE` | | `false` | Reserved for filtering releases by webseed availability. Setting it logs a warning and has no effect on downloads. |
 
 
 ### Debian
 
-The Debian module only supports getting the "current" version, but supports many different
-architectures, flavors and media types. As long as they're available. :)
+The `debian` module checks the current release. Debian may not publish every combination of
+architecture, media type and flavor.
 
-- `DEBIAN_ARCHS` - Comma separated list of architechtures, supported architectures are:
-  `amd64`, `arm64`, `armel`, `armhf`, `i386`, `mips64el`, `mipsel`, `ppc64el` and `s390x`.
-- `DEBIAN_MEDIA` - Comma separated list of media types, available values are `cd` and `dvd`.
-- `DEBIAN_EXTRA_FLAVORS` - Comma separated list of flavors, valid flavors are `edu` and `mac`.
-   You cannot deselect the standard flavor at this time.
-
-Note that not all combinations of architectures, media formats and flavors are actually available,
-and as such will net get any downloads.
+| Variable | Required | Default | Description |
+| --- | :---: | --- | --- |
+| `DEBIAN_ARCHS` | ✓ | — | Architectures to check. Accepted values are `amd64`, `arm64`, `armel`, `armhf`, `i386`, `mips64el`, `mipsel`, `ppc64el` and `s390x`. |
+| `DEBIAN_MEDIA` | ✓ | — | Choose `cd`, `dvd` or both. |
+| `DEBIAN_EXTRA_FLAVORS` | | No extras | Add `edu`, `mac` or both. The standard flavor is always included. |
 
 
 ### Manjaro
 
-The Manjaro module supports the official and community flavors.
-Arm support is not implemented yet.
-
-- `MANJARO_FLAVORS` - Comma separated list of flavors, valid flavors are `kde`, `xfce`, `gnome`,
-  `budgie`, `cinnamon`, `i3` and `mate`.
-  Note that Sway and Docker is not supported as they are external links.
+| Variable | Required | Default | Description |
+| --- | :---: | --- | --- |
+| `MANJARO_FLAVORS` | ✓ | — | Choose from `kde`, `xfce`, `gnome`, `budgie`, `cinnamon`, `i3` and `mate`. ARM, Sway and Docker images are unsupported. |
 
 
 ### Raspberry Pi OS
 
-The Raspbery Pi OS module supports the arm and x86 releases.
-The `oldstable` releases are not supported.
+Use `raspberry_pi_os` in `DUMPER_MODULES`. The module does not support `oldstable` releases.
 
-- `RPIOS_IMAGES` - Comma separated list of flavors, valid flavors are `raspios_armhf`,
-  `raspios_full_armhf`, `raspios_lite_armhf`, `raspios_arm64`, `raspios_lite_arm64` and `rpd_x86`.
+| Variable | Required | Default | Description |
+| --- | :---: | --- | --- |
+| `RPIOS_IMAGES` | ✓ | — | Choose from `raspios_armhf`, `raspios_full_armhf`, `raspios_lite_armhf`, `raspios_arm64`, `raspios_lite_arm64` and `rpd_x86`. |
 
 
 ### CachyOS
 
-The CachyOS module supports selecting editions currently published on the downloads page.
-
-- `CACHYOS_EDITIONS` - Comma separated list of editions, valid values are `desktop`, `handheld`.
+| Variable | Required | Default | Description |
+| --- | :---: | --- | --- |
+| `CACHYOS_EDITIONS` | ✓ | — | Choose `desktop`, `handheld` or both. |
 
 
 ## Development
