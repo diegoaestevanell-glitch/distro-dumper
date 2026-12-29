@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 
 # Custom imports.
 from distrodumper import BaseHelper, BaseWorker
-from distrodumper import BaseModuleConfiguration
+from distrodumper import BaseModuleConfiguration, HTTP_TIMEOUT
 from distrodumper import ModuleExternalError
 from distrodumper.logging import get_logger
 from distrodumper.validation import is_bool_string
@@ -97,7 +97,7 @@ class ArchWorker(BaseWorker):
         # Get the Arch Linux release page.
         _LOGGER.debug(f"Requesting release page: {_PAGE_URL}")
         scraper = cloudscraper.create_scraper()
-        resp = scraper.get(_PAGE_URL, headers=_REQUEST_HEADERS)
+        resp = scraper.get(_PAGE_URL, headers=_REQUEST_HEADERS, timeout=HTTP_TIMEOUT)
         if resp.status_code != 200:
             _LOGGER.error("Recieved a non 200 status code from archlinux.org")
             raise ModuleExternalError("Unable to get the release-page from Archlinux.org")

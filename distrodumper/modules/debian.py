@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 
 # Custom imports.
 from distrodumper import BaseHelper, BaseWorker
-from distrodumper import BaseModuleConfiguration
+from distrodumper import BaseModuleConfiguration, HTTP_TIMEOUT
 from distrodumper import ModuleExternalError
 from distrodumper.logging import get_logger
 from distrodumper.validation import is_atomic_csv
@@ -104,7 +104,7 @@ class DebianWorker(BaseWorker):
                 _LOGGER.debug(f"Fetching index: {index_url}")
                 try:
                     # Attempt to get the index, if we can't log and propegate.
-                    resp = requests.get(index_url, allow_redirects=True)
+                    resp = requests.get(index_url, allow_redirects=True, timeout=HTTP_TIMEOUT)
                     resp.raise_for_status()
                 except Exception as exc:
                     error_message = f"Unable to get index from \"{index_url}\": {repr(exc)}"
