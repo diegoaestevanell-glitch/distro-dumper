@@ -16,7 +16,8 @@ DEBIAN_ARCHS=amd64,arm64
 DEBIAN_MEDIA=cd
 ```
 
-Separate multiple values with commas. Use lowercase `true` or `false` for switches.
+Separate multiple values with commas. Switches accept `true` or `false` in any combination of
+uppercase and lowercase letters.
 A ✓ marks a required variable. In the module tables, it applies only when you select that module.
 If a selected module rejects its settings, Distro Dumper logs the error and exits with status 1
 before checking any releases.

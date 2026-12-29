@@ -132,7 +132,7 @@ def generate_from_environment() -> Configuration:
 
     if "DUMPER_DEBUG" in os.environ:
         raw_val = os.environ["DUMPER_DEBUG"]
-        conf.debug = raw_val == "true"
+        conf.debug = raw_val.lower() == "true"
         _LOGGER.debug(f"Setting \"debug\" = {conf.debug}")
 
     if "DUMPER_DIRECTORY" in os.environ:

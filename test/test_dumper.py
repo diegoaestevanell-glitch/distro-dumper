@@ -63,6 +63,26 @@ def test_valid_module_settings_reach_polling_loop():
     assert set(run.call_args.args[0].modules) == {"arch", "debian"}
 
 
+@pytest.mark.parametrize("value, expected", [("True", True), ("TRUE", True), ("FaLsE", False)])
+def test_boolean_settings_match_validation(value, expected):
+    env = {
+        "DUMPER_MODULES": "arch",
+        "DUMPER_DEBUG": value,
+        "ARCH_GET_ALL": value,
+        "ARCH_GET_AVAILABLE": value,
+    }
+    with patch.dict("os.environ", env, clear=True):
+        assert dumper.config_helper.verify_environment()
+        config = dumper.config_helper.generate_from_environment()
+        assert dumper.config_helper.verify_module_environments(config)
+        dumper.config_helper.populate_module_configurations(config)
+
+    arch, _ = config.modules["arch"]
+    assert config.debug is expected
+    assert arch.get_all is expected
+    assert arch.get_available is expected
+
+
 def test_interrupt_during_dump_exits_without_sleep(polling_loop):
     config, calls = polling_loop
     calls.single_run.side_effect = KeyboardInterrupt

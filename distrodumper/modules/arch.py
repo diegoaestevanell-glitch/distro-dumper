@@ -214,14 +214,14 @@ class ArchHelper(BaseHelper):
         # Get everything?
         if "ARCH_GET_ALL" in os.environ:
             raw_val = os.environ["ARCH_GET_ALL"]
-            module_config.get_all = raw_val == "true"
+            module_config.get_all = raw_val.lower() == "true"
             _LOGGER.debug(f"Setting \"get_all\" = {module_config.get_all}")
 
         # Get just those with webseeds?
         if "ARCH_GET_AVAILABLE" in os.environ:
             raw_val = os.environ["ARCH_GET_AVAILABLE"]
-            module_config.get_available = raw_val == "true"
-            _LOGGER.debug(f"Setting \"get_available\" = {module_config.get_all}")
+            module_config.get_available = raw_val.lower() == "true"
+            _LOGGER.debug(f"Setting \"get_available\" = {module_config.get_available}")
             _LOGGER.warning("ARCH_GET_AVAILABLE is not implemented.")
 
         return module_config
