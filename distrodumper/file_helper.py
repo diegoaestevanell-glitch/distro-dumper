@@ -5,6 +5,8 @@ import os
 import shutil
 
 from logging import LoggerAdapter
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 # 3rd-party imports.
 import cloudscraper
@@ -34,26 +36,47 @@ _LOGGER: LoggerAdapter = get_logger("FILE_HELPER")
 
 def get_files_in_cache(config: Configuration) -> set[str]:
     """
-    Get all the files currently stored in the cache directory.
+    Get filenames of non-empty files in the cache directory.
 
     ### Arguments
     - config : Configuration
       Basic program configuration to get the cache directory from.
 
     ### Returns:
-    - set[str]: A set of filenames stores in the cache.
+    - set[str]: A set of filenames to skip on this run.
     """
 
-    # Get the absolute cache path for good measure.
-    cache_path = os.path.abspath(config.cache_dir)
+    # Older versions could leave empty files behind when a download was interrupted.
+    cached = set()
+    with os.scandir(config.cache_dir) as entries:
+        for entry in entries:
+            try:
+                if entry.is_file() and entry.stat().st_size:
+                    cached.add(entry.name)
+            except FileNotFoundError:
+                # The file was removed while we were scanning.
+                continue
+    return cached
 
-    # set-comprehension that lists the cache-directory contents and checks if they're a file.
-    return {
-        filename
-        for filename
-        in os.listdir(cache_path)
-        if os.path.isfile(os.path.join(cache_path, filename))
-    }
+
+def _deliver(config: Configuration, filename: str, content: bytes) -> None:
+    """Publish a complete file to the watched directory before marking it as cached."""
+    cache = Path(config.cache_dir)
+    dump = Path(config.dump_dir)
+
+    # Stage on each destination filesystem so each rename is atomic, even across mounts.
+    with TemporaryDirectory(dir=cache, prefix=".dumper-") as cache_stage:
+        pending = Path(cache_stage) / "payload"
+        pending.write_bytes(content)
+
+        if not cache.samefile(dump):
+            with TemporaryDirectory(dir=dump, prefix=".dumper-") as dump_stage:
+                delivery = Path(dump_stage) / "payload"
+                shutil.copy(pending, delivery)
+                delivery.replace(dump / filename)
+
+        # A failed cache rename may cause a retry. Never remove an already delivered file.
+        pending.replace(cache / filename)
 
 
 def download(config: Configuration, filename: str, url: str) -> bool:
@@ -70,49 +93,23 @@ def download(config: Configuration, filename: str, url: str) -> bool:
       The url to fetch the file data from.
 
     ### Returns:
-    - bool: `True` if the download succedded, `False` otherwise.
+    - bool: `True` if the file was delivered and cached, `False` otherwise.
     """
 
-    # Calculate the target paths.
-    cache_filepath = os.path.join(os.path.abspath(config.cache_dir), filename)
-    dump_filepath = os.path.join(os.path.abspath(config.dump_dir), filename)
-    _LOGGER.debug(f"Downloading \"{url}\" to:\n- {cache_filepath}\n- {dump_filepath}")
+    _LOGGER.debug(f"Downloading {url} as {filename}")
 
     try:
-        # Open a file handle and download the file to cache.
-        with open(cache_filepath, "wb") as f_obj:
-            # Send the request for the file and raise an exception if we don't get HTTP 200.
-            scraper = cloudscraper.create_scraper()
-            resp = scraper.get(url, allow_redirects=True, timeout=(15,15))
-            resp.raise_for_status()
+        scraper = cloudscraper.create_scraper()
+        resp = scraper.get(url, allow_redirects=True, timeout=(15, 15))
+        resp.raise_for_status()
+        if not resp.content:
+            _LOGGER.error(f"Empty response when downloading {url}")
+            return False
 
-            # Write the response contents to the file.
-            _LOGGER.debug(f"File-length: {len(resp.content)}")
-            f_obj.write(resp.content)
-
-    # We actually want to catch everything so we can clean up neatly.
-    # pylint: disable=broad-exception-caught
-    except Exception as exc:
-        _LOGGER.error(f"An error occured when downloading {url}: {repr(exc)}", exc_info=exc)
-        # Remove the cache file so we can retry neatly later.
-        if os.path.exists(cache_filepath):
-            os.remove(cache_filepath)
+        _LOGGER.debug(f"File-length: {len(resp.content)}")
+        _deliver(config, filename, resp.content)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        _LOGGER.error(f"Failed to download or deliver {filename} from {url}: {exc!r}", exc_info=exc)
         return False
 
-    try:
-        # Attempt to copy the cached file to dump.
-        shutil.copy(cache_filepath, dump_filepath)
-
-    # Same as above, we want to catch everything.
-    # pylint: disable=broad-exception-caught
-    except Exception as exc:
-        _LOGGER.error(f"An error occured when copying {cache_filepath}: {repr(exc)}", exc_info=exc)
-        # Remove the files so we can retry neatly later.
-        if os.path.exists(cache_filepath):
-            os.remove(cache_filepath)
-        if os.path.exists(dump_filepath):
-            os.remove(dump_filepath)
-        return False
-
-    # Wohooo, done.
     return True
