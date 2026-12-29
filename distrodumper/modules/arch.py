@@ -108,27 +108,19 @@ class ArchWorker(BaseWorker):
         _LOGGER.debug("Parsing HTML from release page.")
         soup = BeautifulSoup(resp.text, "html.parser")
 
-        # Extract all the links from the HTML.
-        links = []
-        for link in soup.find_all("a"):
-            links.append(link.get("href"))
+        links = [link["href"] for link in soup.find_all("a", href=True)]
         _LOGGER.debug(f"Extracted {len(links)} links from the release page.")
 
-        # Filter so we only kep release links.
         candidates = self._get_download_links(links)
         _LOGGER.debug(f"Filtered to {len(candidates)} candidates from the release page.")
+        if not candidates:
+            _LOGGER.warning("No Arch releases found on the release page.")
+            return {}
 
-        # If the "all" setting is not set, remove all but the newest link.
         if not self.config.get_all:
-            _LOGGER.debug("\"ARCH_GET_ALL\" not set - Filtering candidates to find newest.")
-            # We can exploit the versioning including leading zeroes to just sort lexicographically.
-            # Sort the filenames in reverse and just take the first one.
-            keys = [key for key in candidates.keys()]
-            keys.sort(reverse=True)
-            highest_version = keys[0]
-
-            # Return super smol dict.
-            candidates = {highest_version: candidates[highest_version]}
+            # Filenames contain zero-padded dates, so they sort chronologically.
+            latest = max(candidates)
+            candidates = {latest: candidates[latest]}
 
         _LOGGER.debug(f"Returning {len(candidates)} candidates.")
         return candidates

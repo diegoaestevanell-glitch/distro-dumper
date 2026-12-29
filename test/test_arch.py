@@ -24,6 +24,7 @@ def make_response(status_code: int, text: str):
 def test_arch_returns_only_latest_when_get_all_false(monkeypatch: pytest.MonkeyPatch) -> None:
     html = (
         '<html><body>'
+        '<a id="releases"></a>'
         '<a href="magnet:?xt=urn:btih:AAA&dn=archlinux-2025.07.01-x86_64.iso">old</a>'
         '<a href="magnet:?xt=urn:btih:BBB&dn=archlinux-2025.08.01-x86_64.iso">new</a>'
         '</body></html>'
@@ -88,17 +89,17 @@ def test_arch_raises_on_non_200(monkeypatch: pytest.MonkeyPatch) -> None:
         _ = worker.dump()
 
 
-def test_arch_handles_no_matches(monkeypatch: pytest.MonkeyPatch) -> None:
-    html = '<html><body><a href="/some/other/link">nope</a></body></html>'
+@pytest.mark.parametrize("get_all", [False, True])
+@pytest.mark.parametrize("html", ["", '<a href="/some/other/link">nope</a>'])
+def test_arch_handles_no_matches(monkeypatch: pytest.MonkeyPatch, get_all: bool, html: str) -> None:
     mock_resp = make_response(200, html)
     mock_get = Mock(return_value=mock_resp)
     monkeypatch.setattr(
         "distrodumper.modules.arch.cloudscraper.create_scraper", lambda: make_scraper(mock_get)
     )
 
-    worker = ArchWorker(ArchConfiguration(get_all=True))
-    result = worker.dump()
-    assert result == {}
+    worker = ArchWorker(ArchConfiguration(get_all=get_all))
+    assert worker.dump() == {}
 
 
 def test_arch_generate_from_environment_true_values(monkeypatch: pytest.MonkeyPatch) -> None:

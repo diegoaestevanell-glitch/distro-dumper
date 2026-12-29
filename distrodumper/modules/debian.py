@@ -117,10 +117,7 @@ class DebianWorker(BaseWorker):
                 _LOGGER.debug("Parsing HTML from index page.")
                 soup = BeautifulSoup(resp.text, "html.parser")
 
-                # Extract all the links from the HTML.
-                links = []
-                for link in soup.find_all("a"):
-                    links.append(link.get("href"))
+                links = [link["href"] for link in soup.find_all("a", href=True)]
                 _LOGGER.debug(f"Extracted {len(links)} links from the {arch}-{media} index.")
 
                 # Filter so we only keep release links.
