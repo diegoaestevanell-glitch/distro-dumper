@@ -1,5 +1,5 @@
-"""Regression tests for the main polling loop."""
-from unittest.mock import Mock, call
+"""Regression tests for startup and the main polling loop."""
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -27,6 +27,40 @@ def assert_clean_shutdown() -> None:
         pytest.fail("KeyboardInterrupt escaped the polling loop")
 
     assert exc.value.code == 0
+
+
+@pytest.mark.parametrize("env", [
+    {"DUMPER_MODULES": "debian", "DEBIAN_ARCHS": "amd64"},
+    {"DUMPER_MODULES": "arch", "ARCH_GET_ALL": "maybe"},
+    {"DUMPER_MODULES": "arch,debian", "DEBIAN_ARCHS": "amd64", "DEBIAN_MEDIA": "usb"},
+])
+def test_invalid_module_settings_stop_startup(env):
+    with (
+        patch.dict("os.environ", env, clear=True),
+        patch.object(
+            dumper.config_helper, "populate_module_configurations",
+            wraps=dumper.config_helper.populate_module_configurations,
+        ) as configure,
+        patch.object(dumper, "single_run", side_effect=KeyboardInterrupt) as run,
+        pytest.raises(SystemExit) as exc,
+    ):
+        dumper.main()
+
+    assert exc.value.code == 1
+    configure.assert_not_called()
+    run.assert_not_called()
+
+
+def test_valid_module_settings_reach_polling_loop():
+    env = {"DUMPER_MODULES": "arch,debian", "DEBIAN_ARCHS": "amd64", "DEBIAN_MEDIA": "cd"}
+    with (
+        patch.dict("os.environ", env, clear=True),
+        patch.object(dumper, "single_run", side_effect=KeyboardInterrupt) as run,
+    ):
+        assert_clean_shutdown()
+
+    run.assert_called_once()
+    assert set(run.call_args.args[0].modules) == {"arch", "debian"}
 
 
 def test_interrupt_during_dump_exits_without_sleep(polling_loop):
