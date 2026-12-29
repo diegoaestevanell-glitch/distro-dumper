@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import cloudscraper
 
 # Custom imports.
-from distrodumper import Configuration
+from distrodumper import Configuration, HTTP_TIMEOUT
 from distrodumper.logging import get_logger
 
 
@@ -100,7 +100,7 @@ def download(config: Configuration, filename: str, url: str) -> bool:
 
     try:
         scraper = cloudscraper.create_scraper()
-        resp = scraper.get(url, allow_redirects=True, timeout=(15, 15))
+        resp = scraper.get(url, allow_redirects=True, timeout=HTTP_TIMEOUT)
         resp.raise_for_status()
         if not resp.content:
             _LOGGER.error(f"Empty response when downloading {url}")

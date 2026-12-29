@@ -16,7 +16,7 @@ from typing import Optional
 
 
 # Detect if debug mode is active.
-DEBUG = os.environ.get("DUMPER_DEBUG", "") == "true"
+DEBUG = os.environ.get("DUMPER_DEBUG", "").lower() == "true"
 
 # Terminal printing control character stuff
 TERM_OK_BLUE = '\033[94m'

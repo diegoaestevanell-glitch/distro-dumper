@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 
 # Custom imports.
 from distrodumper import BaseHelper, BaseWorker
-from distrodumper import BaseModuleConfiguration
+from distrodumper import BaseModuleConfiguration, HTTP_TIMEOUT
 from distrodumper import ModuleExternalError
 from distrodumper.logging import get_logger
 from distrodumper.validation import is_bool_string
@@ -97,7 +97,7 @@ class ArchWorker(BaseWorker):
         # Get the Arch Linux release page.
         _LOGGER.debug(f"Requesting release page: {_PAGE_URL}")
         scraper = cloudscraper.create_scraper()
-        resp = scraper.get(_PAGE_URL, headers=_REQUEST_HEADERS)
+        resp = scraper.get(_PAGE_URL, headers=_REQUEST_HEADERS, timeout=HTTP_TIMEOUT)
         if resp.status_code != 200:
             _LOGGER.error("Recieved a non 200 status code from archlinux.org")
             raise ModuleExternalError("Unable to get the release-page from Archlinux.org")
@@ -108,27 +108,19 @@ class ArchWorker(BaseWorker):
         _LOGGER.debug("Parsing HTML from release page.")
         soup = BeautifulSoup(resp.text, "html.parser")
 
-        # Extract all the links from the HTML.
-        links = []
-        for link in soup.find_all("a"):
-            links.append(link.get("href"))
+        links = [link["href"] for link in soup.find_all("a", href=True)]
         _LOGGER.debug(f"Extracted {len(links)} links from the release page.")
 
-        # Filter so we only kep release links.
         candidates = self._get_download_links(links)
         _LOGGER.debug(f"Filtered to {len(candidates)} candidates from the release page.")
+        if not candidates:
+            _LOGGER.warning("No Arch releases found on the release page.")
+            return {}
 
-        # If the "all" setting is not set, remove all but the newest link.
         if not self.config.get_all:
-            _LOGGER.debug("\"ARCH_GET_ALL\" not set - Filtering candidates to find newest.")
-            # We can exploit the versioning including leading zeroes to just sort lexicographically.
-            # Sort the filenames in reverse and just take the first one.
-            keys = [key for key in candidates.keys()]
-            keys.sort(reverse=True)
-            highest_version = keys[0]
-
-            # Return super smol dict.
-            candidates = {highest_version: candidates[highest_version]}
+            # Filenames contain zero-padded dates, so they sort chronologically.
+            latest = max(candidates)
+            candidates = {latest: candidates[latest]}
 
         _LOGGER.debug(f"Returning {len(candidates)} candidates.")
         return candidates
@@ -214,14 +206,14 @@ class ArchHelper(BaseHelper):
         # Get everything?
         if "ARCH_GET_ALL" in os.environ:
             raw_val = os.environ["ARCH_GET_ALL"]
-            module_config.get_all = raw_val == "true"
+            module_config.get_all = raw_val.lower() == "true"
             _LOGGER.debug(f"Setting \"get_all\" = {module_config.get_all}")
 
         # Get just those with webseeds?
         if "ARCH_GET_AVAILABLE" in os.environ:
             raw_val = os.environ["ARCH_GET_AVAILABLE"]
-            module_config.get_available = raw_val == "true"
-            _LOGGER.debug(f"Setting \"get_available\" = {module_config.get_all}")
+            module_config.get_available = raw_val.lower() == "true"
+            _LOGGER.debug(f"Setting \"get_available\" = {module_config.get_available}")
             _LOGGER.warning("ARCH_GET_AVAILABLE is not implemented.")
 
         return module_config

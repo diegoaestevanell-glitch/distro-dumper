@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 
 # Custom imports.
 from distrodumper import BaseHelper, BaseWorker
-from distrodumper import BaseModuleConfiguration
+from distrodumper import BaseModuleConfiguration, HTTP_TIMEOUT
 from distrodumper.logging import get_logger
 from distrodumper.validation import is_atomic_csv
 
@@ -86,7 +86,7 @@ class CachyOsWorker(BaseWorker):
         index_url = "https://cachyos.org/download/"
         _LOGGER.debug(f"Fetching downloads page: {index_url}")
         try:
-            resp = requests.get(index_url, allow_redirects=True, timeout=(15, 15))
+            resp = requests.get(index_url, allow_redirects=True, timeout=HTTP_TIMEOUT)
             resp.raise_for_status()
         except Exception as exc:
             _LOGGER.error(f"Unable to fetch CachyOS downloads page: {repr(exc)}", exc_info=exc)

@@ -8,6 +8,10 @@ from typing import Type
 from typing import Tuple
 
 
+# Connect and read timeouts in seconds for release pages and torrent downloads.
+HTTP_TIMEOUT = (15, 15)
+
+
 ####################################################################################################
 ###                                                                                              ###
 ###                                     Module Data Classes                                      ###

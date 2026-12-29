@@ -81,9 +81,10 @@ def main() -> None:
     app_config: Configuration = config_helper.generate_from_environment()
 
     # Have each module verify that they can be configured correctly.
-    _LOGGER.debug("Verifying configured module envrionements.")
+    _LOGGER.debug("Verifying module settings.")
     if not config_helper.verify_module_environments(app_config):
         _LOGGER.critical("A module reported an invalid configuration, please check the log.")
+        sys.exit(1)
 
     # Configure each requested module.
     _LOGGER.debug("Constructing selected module configurations.")
