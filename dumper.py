@@ -89,29 +89,20 @@ def main() -> None:
     _LOGGER.debug("Constructing selected module configurations.")
     config_helper.populate_module_configurations(app_config)
 
-    # `while True:` is dirty, but honestly. It works for things like this, that has no ochestration
-    # and is supposed to run forever.
     _LOGGER.info("Entering main program loop.")
-    while True:
-        try:
-            # Perform a single run of the program.
-            single_run(app_config)
+    try:
+        while True:
+            try:
+                single_run(app_config)
+            except Exception as exc:  # pylint: disable=broad-except
+                _LOGGER.warning(f"An error occured during dump: {repr(exc)}")
+                _LOGGER.warning("Retrying after next sleep.")
 
-        except KeyboardInterrupt:
-            # Keyboard interrupts are likely debugging, just exit.
-            _LOGGER.info("Keyboard interrupt recieved, shutting down.")
-            sys.exit(0)
-
-        # Catching broadly because we want to catch everything and write it out without crashing.
-        # pylint: disable-next=broad-except
-        except Exception as exc:
-            # Unplanned exceptions. Oh no!
-            _LOGGER.warning(f"An error occured during dump: {repr(exc)}")
-            _LOGGER.warning("Retrying after next sleep.")
-
-        finally:
             _LOGGER.info(f"Sleeping for {app_config.interval} seconds.")
             sleep(app_config.interval)
+    except KeyboardInterrupt:
+        _LOGGER.info("Keyboard interrupt received, shutting down.")
+        sys.exit(0)
 
 if __name__ == "__main__":
     main()
